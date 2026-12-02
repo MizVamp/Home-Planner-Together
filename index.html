@@ -102,7 +102,7 @@ var pct=a=>a.length?Math.round(a.filter(x=>x.d).length/a.length*100):0;
 var cnt=a=>a.filter(x=>x.d).length+"/"+a.length;
 var who=w=>w=="1"?S.cfg.n1:w=="2"?S.cfg.n2:"Anyone";
 var msg=t=>{$("banner").innerHTML=t?'<div class="banner">'+t+'</div>':""};
-var SB="PASTE_NEW_SUPABASE_URL_HERE",KEY="PASTE_NEW_PUBLISHABLE_KEY_HERE";
+var SB="https://fbcwdplctsguzxhxpvzs.supabase.co",KEY="sb_publishable__Z9py_84_RflliyzuxCZgQ_nwqW7_He";
 var sess=null,cache={},ls={},sig={},loaded=false,started=false;
 try{sess=JSON.parse(localStorage.getItem("cozysess")||"null")}catch(e){}
 function saveSess(x){sess=x;try{x?localStorage.setItem("cozysess",JSON.stringify(x)):localStorage.removeItem("cozysess")}catch(e){}}
@@ -311,4 +311,7 @@ async function doRestore(text){
     for(var k of COLS){for(var x of ((o.data&&o.data[k])||[])){var id=x.id,r=Object.assign({},x);delete r.id;await db.doc(k+"/"+id).set(r);n++}}
     msg("Restored "+n+" items 💙")}catch(e){msg("Restore stopped early 😿 "+esc((e&&e.message)||""))}
 }
-init
+init();
+</script>
+</body>
+</html>
