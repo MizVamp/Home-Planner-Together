@@ -51,7 +51,7 @@ html.dk .bl{filter:invert(1)}
 .fam .f1{background:var(--fam-tint,#c5e4fb)}.fam .f2{background:var(--fam-line,#0b6cb6)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fam .f1{background:var(--fam-tint,#1f4c7a)}:root:not([data-theme="light"]) .fam .f2{background:var(--fam-line,#8db7e2)}}
 .empty{color:var(--soft);text-align:center;padding:14px}
-.banner{background:var(--accent2);border-radius:16px;padding:10px 14px;margin-top:12px;font-size:14px}
+.banner{background:var(--accent2);border-radius:16px;padding:10px 14px;margin-top:12px;font-size:14px}.mback{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:9999;padding:24px}.mbox{background:var(--card);color:var(--ink);border-radius:24px;padding:22px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}.mtxt{font-size:17px;line-height:1.4;margin-bottom:16px;word-break:break-word}
 .calh{display:flex;justify-content:space-between;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
 .wd{font-style:normal;text-align:center;color:var(--soft);font-size:12px}
@@ -101,7 +101,11 @@ var fd=s=>{try{return new Date(s+"T00:00").toLocaleDateString(undefined,{weekday
 var pct=a=>a.length?Math.round(a.filter(x=>x.d).length/a.length*100):0;
 var cnt=a=>a.filter(x=>x.d).length+"/"+a.length;
 var who=w=>w=="1"?S.cfg.n1:w=="2"?S.cfg.n2:"Anyone";
-var msg=t=>{$("banner").innerHTML=t?'<div class="banner">'+t+'</div>':""};
+var msgT=null;
+function msg(t){var b=$("banner");clearTimeout(msgT);
+  if(!t){b.innerHTML="";return}
+  b.innerHTML=`<div class="mback" onclick="msg('')"><div class="mbox" onclick="event.stopPropagation()"><div class="mtxt">${t}</div><button onclick="msg('')">OK</button></div></div>`;
+  if(!/😿/.test(t))msgT=setTimeout(()=>{b.innerHTML=""},2500)}
 var SB="https://fbcwdplctsguzxhxpvzs.supabase.co",KEY="sb_publishable__Z9py_84_RflliyzuxCZgQ_nwqW7_He";
 var sess=null,cache={},ls={},sig={},loaded=false,started=false;
 try{sess=JSON.parse(localStorage.getItem("cozysess")||"null")}catch(e){}
