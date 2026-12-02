@@ -120,7 +120,7 @@ async function api(path,o){
   o=o||{};var t=await tok();
   var r=await fetch(SB+"/rest/v1/"+path,{method:o.method||"GET",headers:Object.assign({apikey:KEY,Authorization:"Bearer "+t,"Content-Type":"application/json"},o.headers||{}),body:o.body?JSON.stringify(o.body):undefined});
   if(r.status==401){saveSess(null);showLogin();throw new Error("Please sign in again")}
-  var tx=await r.text();if(!r.ok)throw new Error(tx.slice(0,150));
+  var tx=await r.text();if(!r.ok){var em0=tx;try{em0=JSON.parse(tx).message||tx}catch(e){}throw new Error(String(em0).slice(0,150))}
   return tx?JSON.parse(tx):null;
 }
 var uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{var r=Math.random()*16|0;return(c=="x"?r:(r&3|8)).toString(16)});
@@ -153,14 +153,57 @@ var DB={
   }}
 };
 function sub(k){db.collection(k).onSnapshot(s=>{S[k]=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.ts||0)-(b.ts||0));draw()})}
+var mode="in",famCode="";
+function setMode(m){mode=m;msg("");showLogin()}
 function showLogin(){
   $("nav").innerHTML="";
-  $("app").innerHTML=`<div class="hero"><small>OUR LITTLE FAMILY PLANNER ✲</small><h1>Home Planner Together ${ic('home')}</h1><div class="cats">🐱🐾</div></div><div class="card"><h2>Sign in 💙</h2><input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password" style="margin-top:8px" onkeydown="if(event.key=='Enter')login()"><button style="margin-top:12px" onclick="login()">Sign in</button></div>`;
+  var tabs=`<div class="row" style="margin-bottom:8px"><button class="${mode=='in'?'':'ghost'}" onclick="setMode('in')">Sign in</button><button class="${mode=='new'?'':'ghost'}" onclick="setMode('new')">New home</button><button class="${mode=='join'?'':'ghost'}" onclick="setMode('join')">Join</button></div>`;
+  var f=`<input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="${mode=='in'?'current-password':'new-password'}" style="margin-top:8px" onkeydown="if(event.key=='Enter')doAuth()">`;
+  if(mode=="join")f+=`<input id="cd" placeholder="Family code (e.g. AB12-CD34-EF56)" style="margin-top:8px;text-transform:uppercase" onkeydown="if(event.key=='Enter')doAuth()">`;
+  var title=mode=="in"?"Sign in 💙":mode=="new"?"Create our home 🏡":"Join my partner 💞";
+  var btn=mode=="in"?"Sign in":mode=="new"?"Create account":"Join";
+  var hint=mode=="new"?"<p><small>For the person who bought Home Planner. Use the email you bought with. Password: 6 characters or more.</small></p>":mode=="join"?"<p><small>Use your own email and a new password, plus the family code from your partner’s Family settings.</small></p>":"";
+  $("app").innerHTML=`<div class="hero"><small>OUR LITTLE FAMILY PLANNER ✲</small><h1>Home Planner Together ${ic('home')}</h1><div class="cats">🐱🐾</div></div><div class="card"><h2>${title}</h2>${tabs}${hint}${f}<button style="margin-top:12px" onclick="doAuth()">${btn}</button></div>`;
+}
+async function signUpOrIn(email,pw){
+  var r=await fetch(SB+"/auth/v1/signup",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email:email,password:pw})});
+  var j=await r.json();
+  if(r.ok&&j.access_token){saveSess({refresh_token:j.refresh_token,access_token:j.access_token,exp:Date.now()/1000+(j.expires_in||3600)});return}
+  var m=j.msg||j.message||j.error_description||"Sign up failed";
+  if(r.ok||/already/i.test(m)){try{await tokenReq({email:email,password:pw},"password");return}catch(e){throw new Error(r.ok?"Please confirm your email first, then sign in.":"That email already has an account. Try Sign in.")}}
+  throw new Error(m);
+}
+async function doAuth(){
+  var email=$("em").value.trim(),pw=$("pw").value;
+  if(!email||!pw){msg("Please fill in email and password 💙");return}
+  var code=mode=="join"?$("cd").value.trim():"";
+  if(mode=="join"&&!code){msg("Please type the family code 💙");return}
+  try{
+    if(mode=="in")await tokenReq({email:email,password:pw},"password");
+    else{await signUpOrIn(email,pw);
+      if(mode=="join")await api("rpc/join_household",{method:"POST",body:{p_code:code}});
+      else await api("rpc/create_household",{method:"POST",body:{}})}
+    msg("");render();start();
+  }catch(e){msg("Couldn’t continue 😿 "+esc(e.message));if(sess&&mode!="in"){render();start()}}
+}
+function showSetup(){
+  $("nav").innerHTML="";
+  $("app").innerHTML=`<div class="hero"><small>ALMOST THERE ✲</small><h1>Home Planner Together ${ic('home')}</h1><div class="cats">🐱🐾</div></div><div class="card"><h2>I bought Home Planner 🏡</h2><p><small>Create our home and get your family code to share with your partner.</small></p><button onclick="makeHome()">Create our home</button></div><div class="card"><h2>I have a family code 💞</h2><input id="cd" placeholder="e.g. AB12-CD34-EF56" style="text-transform:uppercase"><button style="margin-top:12px" onclick="joinHome()">Join</button></div><div class="card"><button class="ghost" onclick="logout()">Sign out</button></div>`;
+}
+async function makeHome(){try{await api("rpc/create_household",{method:"POST",body:{}});msg("");start()}catch(e){msg("Couldn’t create 😿 "+esc(e.message))}}
+async function joinHome(){var c=$("cd").value.trim();if(!c){msg("Please type the family code 💙");return}try{await api("rpc/join_household",{method:"POST",body:{p_code:c}});msg("");start()}catch(e){msg("Couldn’t join 😿 "+esc(e.message))}}
+function copyCode(){try{navigator.clipboard.writeText(famCode);msg("Code copied 💙")}catch(e){var i=$("fc");if(i)i.select()}}
+async function changePw(){
+  var p=$("np").value;if(p.length<6){msg("Password needs 6 characters or more 😿");return}
+  try{var t=await tok();var r=await fetch(SB+"/auth/v1/user",{method:"PUT",headers:{apikey:KEY,Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({password:p})});
+    var j=await r.json();if(!r.ok)throw new Error(j.msg||j.message||j.error_description||"Failed");
+    $("np").value="";msg("Password changed 💙")}catch(e){msg("Couldn’t change password 😿 "+esc(e.message))}
 }
 async function login(){try{await tokenReq({email:$("em").value.trim(),password:$("pw").value},"password");msg("");render();start()}catch(e){msg("Couldn’t sign in 😿 "+esc(e.message))}}
 function logout(){saveSess(null);location.reload()}
 async function start(){
   if(started)return;db=DB;
+  try{var hc=await api("rpc/get_my_code",{method:"POST",body:{}});if(!hc){showSetup();return}famCode=hc}catch(e){msg("Couldn’t load shared data 😿 "+esc(e.message));return}
   try{await fetchAll()}catch(e){msg("Couldn’t load shared data 😿 "+esc(e.message));return}
   started=true;COLS.forEach(sub);
   db.doc("settings/main").onSnapshot(s=>{if(s.exists)S.cfg=Object.assign(S.cfg,s.data());resolveMe();if(tab!="fam")render()});
@@ -228,7 +271,8 @@ var NAMES={tasks:["🎀","Tasks","Add a task or chore…"],groc:["🛒","Groceri
 function render(){
   var h="",c=S.cfg;
   if(tab=="home")h=home();
-  else if(tab=="fam")h=`<div class="card"><h2>${ic("fam")} Family settings</h2><p>Home name</p><input id="f0" value="${esc(c.title)}"><p>Name 1</p><input id="f1" value="${esc(c.n1)}"><p>Name 2</p><input id="f2" value="${esc(c.n2)}"><p>Currency symbol</p><input id="f3" value="${esc(c.cur)}"><button style="margin-top:12px" onclick="saveFam()">Save 💙</button> <button class="ghost" onclick="logout()">Sign out</button></div>
+  else if(tab=="fam")h=`<div class="card"><h2>${ic("fam")} Family settings</h2><p>Home name</p><input id="f0" value="${esc(c.title)}"><p>Name 1</p><input id="f1" value="${esc(c.n1)}"><p>Name 2</p><input id="f2" value="${esc(c.n2)}"><p>Currency symbol</p><input id="f3" value="${esc(c.cur)}"><p>Family code (share only with your partner)</p><div class="row"><input id="fc" readonly value="${esc(famCode)}" onclick="this.select()"><button class="ghost" onclick="copyCode()">Copy</button></div><button style="margin-top:12px" onclick="saveFam()">Save 💙</button> <button class="ghost" onclick="logout()">Sign out</button></div>
+  <div class="card"><h2>🔑 Change my password</h2><input id="np" type="password" placeholder="New password (6+ characters)" autocomplete="new-password"><button style="margin-top:12px" onclick="changePw()">Change password</button></div>
   <div class="card"><h2>🎨 Theme (this phone only)</h2><div class="row" style="align-items:center"><span style="flex:1">Font colour</span><input id="t_ink" type="color" value="${(TH||PRE[0]).ink}" oninput="setTheme()" style="width:90px"></div><div class="row" style="align-items:center"><span style="flex:1">Background</span><input id="t_bg" type="color" value="${(TH||PRE[0]).bg}" oninput="setTheme()" style="width:90px"></div><div class="row" style="align-items:center"><span style="flex:1">Top dashboard</span><input id="t_top" type="color" value="${(TH||PRE[0]).top}" oninput="setTheme()" style="width:90px"></div><p><small>Quick styles</small></p><div class="row" style="flex-wrap:wrap">${PRE.map((p,i)=>`<button class="ghost" onclick="preset(${i})">${p.n}</button>`).join("")}<button class="ghost" onclick="resetTheme()">Reset</button></div></div>
   <div class="card"><h2>💾 Backup</h2><button onclick="backup()">Download backup</button><div id="bk"></div><p><small>Restore (adds everything back, nothing is erased)</small></p><input type="file" accept=".json,application/json" onchange="restoreFile(this)"><textarea id="rt" rows="3" placeholder="…or paste backup text here" style="margin-top:8px"></textarea><button class="ghost" style="margin-top:8px" onclick="doRestore($('rt').value)">Restore from text</button></div>`;
   else if(tab=="events")h=`<div class="card"><h2>${ic("events")} Calendar</h2><div id="cal">${calGrid()}</div></div><div class="card"><h2 id="seld">${fd(sel)}</h2><input id="inp" placeholder="Event name…"><div class="row"><input id="tm" type="time"><input id="loc" placeholder="📍 Place"></div><button style="margin-top:8px" onclick="add()">Add</button><div id="list">${listHtml("events")}</div></div>`;
