@@ -228,7 +228,7 @@ var NAMES={tasks:["🎀","Tasks","Add a task or chore…"],groc:["🛒","Groceri
 function render(){
   var h="",c=S.cfg;
   if(tab=="home")h=home();
-  else if(tab=="fam")h=`<div class="card"><h2>${ic("fam")} Family settings</h2><p>Home name</p><input id="f0" value="${esc(c.title)}"><p>Name 1</p><input id="f1" value="${esc(c.n1)}"><p>Name 2</p><input id="f2" value="${esc(c.n2)}"><p>Currency symbol</p><input id="f3" value="${esc(c.cur)}"><p>Chat notification topic (optional)</p><input id="f4" value="${esc(c.ntfy||"")}" placeholder="e.g. home-planner-together-x7k2q9"><button style="margin-top:12px" onclick="saveFam()">Save 💙</button> <button class="ghost" onclick="logout()">Sign out</button></div>
+  else if(tab=="fam")h=`<div class="card"><h2>${ic("fam")} Family settings</h2><p>Home name</p><input id="f0" value="${esc(c.title)}"><p>Name 1</p><input id="f1" value="${esc(c.n1)}"><p>Name 2</p><input id="f2" value="${esc(c.n2)}"><p>Currency symbol</p><input id="f3" value="${esc(c.cur)}"><button style="margin-top:12px" onclick="saveFam()">Save 💙</button> <button class="ghost" onclick="logout()">Sign out</button></div>
   <div class="card"><h2>🎨 Theme (this phone only)</h2><div class="row" style="align-items:center"><span style="flex:1">Font colour</span><input id="t_ink" type="color" value="${(TH||PRE[0]).ink}" oninput="setTheme()" style="width:90px"></div><div class="row" style="align-items:center"><span style="flex:1">Background</span><input id="t_bg" type="color" value="${(TH||PRE[0]).bg}" oninput="setTheme()" style="width:90px"></div><div class="row" style="align-items:center"><span style="flex:1">Top dashboard</span><input id="t_top" type="color" value="${(TH||PRE[0]).top}" oninput="setTheme()" style="width:90px"></div><p><small>Quick styles</small></p><div class="row" style="flex-wrap:wrap">${PRE.map((p,i)=>`<button class="ghost" onclick="preset(${i})">${p.n}</button>`).join("")}<button class="ghost" onclick="resetTheme()">Reset</button></div></div>
   <div class="card"><h2>💾 Backup</h2><button onclick="backup()">Download backup</button><div id="bk"></div><p><small>Restore (adds everything back, nothing is erased)</small></p><input type="file" accept=".json,application/json" onchange="restoreFile(this)"><textarea id="rt" rows="3" placeholder="…or paste backup text here" style="margin-top:8px"></textarea><button class="ghost" style="margin-top:8px" onclick="doRestore($('rt').value)">Restore from text</button></div>`;
   else if(tab=="events")h=`<div class="card"><h2>${ic("events")} Calendar</h2><div id="cal">${calGrid()}</div></div><div class="card"><h2 id="seld">${fd(sel)}</h2><input id="inp" placeholder="Event name…"><div class="row"><input id="tm" type="time"><input id="loc" placeholder="📍 Place"></div><button style="margin-top:8px" onclick="add()">Add</button><div id="list">${listHtml("events")}</div></div>`;
@@ -283,7 +283,6 @@ function setMe(v){if(v){claim(v);return}var m=me;me=null;try{localStorage.remove
 var seen=0;try{seen=Number(localStorage.getItem("chatseen"));if(!seen){seen=Date.now();localStorage.setItem("chatseen",seen)}}catch(e){seen=Date.now()}
 function markSeen(){var m=seen;S.chat.forEach(x=>{if(x.ts>m)m=x.ts});if(m!=seen){seen=m;try{localStorage.setItem("chatseen",m)}catch(e){}}}
 function badge(){var n=S.chat.filter(x=>x.by!=me&&x.ts>seen).length,e=$("cb");if(e){e.textContent=n>9?"9+":n;e.style.display=n?"inline-block":"none"}document.title=(n?"("+n+") ":"")+"Home Planner Together"}
-function pingNtfy(){var t=(S.cfg.ntfy||"").trim();if(!t)return;try{fetch("https://ntfy.sh/"+encodeURIComponent(t),{method:"POST",body:"💬 New message from "+who(me)+" in "+S.cfg.title}).catch(()=>{})}catch(e){}}
 async function run(p){try{await p}catch(e){msg("Couldn’t save that 😿 "+esc((e&&e.message)||""))}}
 function add(){
   if(!db||!canWrite)return;var i=$("inp"),v=i.value.trim();if(!v)return;var o={t:v,ts:Date.now()};
@@ -294,11 +293,11 @@ function add(){
   else if(tab=="tasks"){o.d=false;o.w=$("who").value;o.due=$("due").value||"";$("due").value=""}
   else if(tab=="groc"){o.d=false;o.cat=classify(v)}
   else o.d=false;
-  var ref=db.collection(tab).doc();run(ref.set(o));i.value="";if(tab=="chat")pingNtfy();
+  var ref=db.collection(tab).doc();run(ref.set(o));i.value="";
 }
 function tog(k,id){var x=S[k].find(y=>y.id==id);if(db&&x)run(db.doc(k+"/"+id).update({d:!x.d}))}
 function del(k,id){if(db)run(db.doc(k+"/"+id).delete())}
-function saveFam(){if(!db)return;S.cfg=Object.assign({},S.cfg,{title:$("f0").value||"Home Planner Together",n1:$("f1").value||"Wifey",n2:$("f2").value||"Hubby",cur:$("f3").value||"$",ntfy:$("f4").value.trim()});run(db.doc("settings/main").set(S.cfg));go("home")}
+function saveFam(){if(!db)return;S.cfg=Object.assign({},S.cfg,{title:$("f0").value||"Home Planner Together",n1:$("f1").value||"Wifey",n2:$("f2").value||"Hubby",cur:$("f3").value||"$"});run(db.doc("settings/main").set(S.cfg));go("home")}
 async function backup(){
   var o={v:1,settings:S.cfg,data:{}};COLS.forEach(k=>o.data[k]=S[k]);var json=JSON.stringify(o,null,1);
   try{var l=document.createElement("a");l.href=URL.createObjectURL(new Blob([json],{type:"application/json"}));l.download="home-planner-backup-"+todayStr()+".json";document.body.appendChild(l);l.click();l.remove();msg("Backup saved 💙")}
